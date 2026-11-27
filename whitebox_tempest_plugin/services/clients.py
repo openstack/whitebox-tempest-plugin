@@ -160,8 +160,8 @@ class ServiceManager(SSHClient):
             initial_values.append((section, option,
                                    self.get_conf_opt(section, option)))
             self.set_conf_opt(section, option, value)
-        self.restart()
         try:
+            self.restart()
             yield
         finally:
             for section, option, value in initial_values:

@@ -53,7 +53,8 @@ class FileBackedMemory(base.BaseWhiteboxComputeTest):
     def test_resize_file_backed_server_on_diff_host(self):
         with self.config_all_computes(
             ('libvirt', 'file_backed_memory', self.size),
-            ('DEFAULT', 'ram_allocation_ratio', '1')
+            ('DEFAULT', 'ram_allocation_ratio', '1'),
+            ('DEFAULT', 'reserved_host_memory_mb', '0')
         ):
             server = self.create_test_server(wait_until='ACTIVE')
             self._assert_shared_mode_and_file_type(server)
@@ -63,7 +64,8 @@ class FileBackedMemory(base.BaseWhiteboxComputeTest):
     def test_live_migrate_file_backed_server(self):
         with self.config_all_computes(
             ('libvirt', 'file_backed_memory', self.size),
-            ('DEFAULT', 'ram_allocation_ratio', '1')
+            ('DEFAULT', 'ram_allocation_ratio', '1'),
+            ('DEFAULT', 'reserved_host_memory_mb', '0')
         ):
             server = self.create_test_server(wait_until='ACTIVE')
             self._assert_shared_mode_and_file_type(server)
@@ -77,7 +79,8 @@ class FileBackedMemory(base.BaseWhiteboxComputeTest):
             dest, 'nova-compute', self.os_admin.services_client)
         with dest_svc_mgr.config_options(
             ('libvirt', 'file_backed_memory', self.size),
-            ('DEFAULT', 'ram_allocation_ratio', '1')
+            ('DEFAULT', 'ram_allocation_ratio', '1'),
+            ('DEFAULT', 'reserved_host_memory_mb', '0')
         ):
             self.assertRaises(lib_exc.BadRequest,
                               self.admin_servers_client.live_migrate_server,

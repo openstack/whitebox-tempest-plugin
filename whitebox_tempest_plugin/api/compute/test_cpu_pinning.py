@@ -828,10 +828,12 @@ class NUMALiveMigrationTest(NUMALiveMigrationBase):
                                     extra_specs=specs)
         server_a = self.create_test_server(flavor=flavor['id'],
                                            wait_until='ACTIVE')
-        # TODO(artom) As of 2.68 we can no longer force a live-migration,
-        # and having the different_host hint in the RequestSpec will
-        # prevent live migration. Start enabling/disabling
-        # DifferentHostFilter as needed?
+        # Use the different_host hint so server B lands on the other compute
+        # host. Note this hint persists in server B's RequestSpec: with v2
+        # live migration the scheduler is always consulted, so the hint would
+        # make DifferentHostFilter reject a migration of server B back onto
+        # server A's host. We therefore co-locate the two servers below by
+        # migrating server A (which carries no hint) onto server B's host.
         server_b = self.create_test_server(
             flavor=flavor['id'],
             scheduler_hints={'different_host': server_a['id']},
@@ -881,10 +883,15 @@ class NUMALiveMigrationTest(NUMALiveMigrationBase):
                 'compute host\'s cpu dedicated set %s'.format(
                     guest_pin_set, cpu_dedicated_set))
 
-        # Migrate server B to the same compute host as server A
-        host_a = self.get_host_for_server(server_a['id'])
-        self.live_migrate(self.os_primary, server_b['id'], 'ACTIVE',
-                          target_host=host_a)
+        # Co-locate both servers on the same compute host. We migrate server A
+        # onto server B's host (rather than server B onto server A's host)
+        # because server B's persisted 'different_host' hint would cause
+        # DifferentHostFilter to reject moving it back onto server A's host
+        # under v2 live migration. Server A carries no hint, so it can be
+        # freely migrated onto server B's host.
+        host_b = self.get_host_for_server(server_b['id'])
+        self.live_migrate(self.os_primary, server_a['id'], 'ACTIVE',
+                          target_host=host_b)
 
         # After migration, guests should have disjoint (non-null) CPU pins in
         # their XML
@@ -1052,6 +1059,22 @@ class NUMALiveMigrationTest(NUMALiveMigrationBase):
         self.assertTrue(pin_a[0] and pin_b[0],
                         'Cells not actually pinned: %s, %s' % (pin_a, pin_b))
         self.assertTrue(pin_a[0].isdisjoint(pin_b[0]))
+
+
+class NUMALiveMigrationNoForceTest(NUMALiveMigrationTest):
+    """Run the NUMA live migration tests against the os-migrateLive
+    API at microversion >= 2.30 without forcing the destination.
+
+    Starting in microversion 2.30 a live migration that specifies a host but
+    omits the 'force' parameter defaults to force=False, so the host is
+    validated by the scheduler (the filters run) instead of being forced onto
+    the host and bypassing the scheduler. (Microversion 2.68 later removed the
+    force option entirely, keeping the same behaviour.) This complements
+    NUMALiveMigrationTest, which runs at 2.25 where a specified host is forced
+    and the scheduler is skipped.
+    """
+
+    min_microversion = '2.30'
 
 
 class NUMACPUDedicatedLiveMigrationTest(NUMALiveMigrationBase):
